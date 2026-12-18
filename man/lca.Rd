@@ -61,7 +61,7 @@ chooseperiod=TRUE.}
 
 \item{breakmethod}{method to use for identifying breakpoints if
 chooseperiod=TRUE. Possibilities are \dQuote{bai} (Bai's method computed
-using \code{\link[strucchange]{breakpoints}} in the strucchange package)
+using \code{\link[strucchange:breakpoints]{strucchange::breakpoints()}} in the strucchange package)
 and \dQuote{bms} (method based on mean deviance ratios described in BMS).}
 
 \item{scale}{If TRUE, it will rescale bx and kt so that kt has drift
@@ -70,23 +70,31 @@ parameter = 1.}
 \item{restype}{method to use for calculating residuals. Possibilities are
 \dQuote{logrates}, \dQuote{rates} and \dQuote{deaths}.}
 
-\item{interpolate}{If TRUE, it will estimate any zero mortality or fertility
-rates using the same age group from nearby years.}
+\item{interpolate}{If TRUE, it will estimate any zero or missing mortality
+or fertility rates using the same age group from nearby years. Ages with
+no positive rate in any year are then estimated in each year by
+interpolating log rates between the nearest ages with data (or, at the
+youngest and oldest ages, by the rate of the nearest age with data).}
 }
 \value{
 Object of class \dQuote{lca} with the following components:
 \item{label}{Name of region}
 \item{age}{Ages from \code{data} object.}
 \item{year}{Years from \code{data} object.}
-\item{<series>}{Matrix of mortality or fertility data as contained in \code{data}. It takes the name given by the series argument.}
+\item{\verb{<series>}}{Matrix of mortality or fertility data as contained in \code{data}. It takes the name given by the series argument.}
 \item{ax}{Average deathrates across fitting period}
 \item{bx}{First principal component in Lee-Carter model}
 \item{kt}{Coefficient of first principal component}
 \item{residuals}{Functional time series of residuals.}
 \item{fitted}{Functional time series containing estimated mortality or fertility rates from model}
 \item{varprop}{Proportion of variance explained by model.}
-\item{y}{The data stored as a functional time series object.}
+\item{y}{The log rates stored as a functional time series object.}
 \item{mdev}{Mean deviance of total and base lack of fit, as described in Booth, Maindonald and Smith.}
+\item{adjust.failed}{Data frame of the years in which no \eqn{k_t} reproduces the
+observed total deaths (\code{adjust = "dt"}) or life expectancy (\code{adjust = "e0"}),
+with the \eqn{k_t} used and \code{reldiff}, the relative difference between the fitted
+and observed values. The \eqn{k_t} used is the closest value found, or the unadjusted
+\eqn{k_t} if it is closer. It has no rows when every year was adjusted.}
 }
 \description{
 Lee-Carter model of mortality or fertility rates. \code{lca} produces a
@@ -99,7 +107,7 @@ All mortality or fertility data are assumed to be in matrices of
 mortality or fertility rates within \code{data$rate}. Each row is one age group
 (assumed to be single years). Each column is one year. The
 function produces a model for the \code{series} mortality or fertility rate matrix
-within \code{data$rate}. Forecasts from this model can be obtained using \code{\link{forecast.lca}}.
+within \code{data$rate}. Forecasts from this model can be obtained using \code{\link[=forecast.lca]{forecast.lca()}}.
 }
 \examples{
 \dontrun{
@@ -117,13 +125,13 @@ plot(fcast.bms$kt)
 }
 \references{
 Booth, H., Maindonald, J., and Smith, L. (2002) Applying Lee-Carter
-under conditions of variable mortality decline. \emph{Population Studies}, \bold{56}, 325-336.
+under conditions of variable mortality decline. \emph{Population Studies}, \strong{56}, 325-336.
 
 Lee, R.D., and Carter, L.R. (1992) Modeling and forecasting US mortality. \emph{Journal of
-  the American Statistical Association}, \bold{87}, 659-671.
+the American Statistical Association}, \strong{87}, 659-671.
 }
 \seealso{
-\code{\link{forecast.lca}}, \code{\link{plot.lca}}, \code{\link{summary.lca}}, \code{\link{fdm}}
+\code{\link[=forecast.lca]{forecast.lca()}}, \code{\link[=plot.lca]{plot.lca()}}, \code{\link[=summary.lca]{summary.lca()}}, \code{\link[=fdm]{fdm()}}
 }
 \author{
 Heather Booth, Leonie Tickle, John Maindonald and Rob J Hyndman.

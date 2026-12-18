@@ -39,9 +39,9 @@ e0(
 )
 }
 \arguments{
-\item{data}{Demogdata object of type \dQuote{mortality} such as obtained from \code{\link{read.demogdata}},
-or an object of class \code{fmforecast} such as the output from  \code{\link{forecast.fdm}} or \code{\link{forecast.lca}},
-or an object of class \code{fmforecast2} such as the output from \code{\link{forecast.fdmpr}}.}
+\item{data}{Demogdata object of type \dQuote{mortality} such as obtained from \code{\link[=read.demogdata]{read.demogdata()}},
+or an object of class \code{fmforecast} such as the output from  \code{\link[=forecast.fdm]{forecast.fdm()}} or \code{\link[=forecast.lca]{forecast.lca()}},
+or an object of class \code{fmforecast2} such as the output from \code{\link[=forecast.fdmpr]{forecast.fdmpr()}}.}
 
 \item{series}{Name of mortality series to use. Default is the first demogdata series in data.}
 
@@ -51,7 +51,11 @@ or an object of class \code{fmforecast2} such as the output from \code{\link{for
 
 \item{age}{Age at which life expectancy is to be calculated.}
 
-\item{max.age}{Maximum age for life table calculation.}
+\item{max.age}{Maximum age for life table calculation. Ages beyond this are combined into an open upper age group.
+The default is the smaller of 100 and the highest age in \code{data} for demogdata objects, and the highest age
+in \code{data} for forecasts. Set it explicitly to use older ages, such as \code{max.age = 110}.
+Note that \code{\link[=lca]{lca()}} combines ages above its own \code{max.age} (100 by default) before fitting,
+so forecasts from it only go beyond 100 if the model was fitted with a higher \code{max.age}.}
 
 \item{PI}{If TRUE, produce a prediction interval.}
 
@@ -67,7 +71,8 @@ All three functions estimate life expectancy from \code{lifetable}.
 The function \code{flife.expectancy} is primarily designed for forecast life expectancies and will optionally
 produce prediction intervals. Where appropriate, it will package the results as a forecast object
 which makes it much easier to product nice plots of forecast life expectancies.
-The \code{e0} function is a shorthand wrapper for \code{flife.expectancy} with \code{age=0}.
+The \code{e0} function is a shorthand wrapper for \code{flife.expectancy} with \code{age=0}, so \code{data}
+must include age 0. For life expectancy at another age, use \code{flife.expectancy} with \code{age} set.
 }
 \examples{
 plot(life.expectancy(fr.mort), ylab = "Life expectancy")
@@ -84,10 +89,9 @@ plot(e0.fcast)
 }
 
 life.expectancy(fr.mort, type = "cohort", age = 50)
-
 }
 \seealso{
-\code{\link{lifetable}}
+\code{\link[=lifetable]{lifetable()}}
 }
 \author{
 Rob J Hyndman

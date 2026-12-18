@@ -6,17 +6,17 @@
 
 #' Model mortality or fertility data using Lee-Carter approach
 #'
-#' Lee-Carter model of mortality or fertility rates. \code{lca} produces a
+#' Lee-Carter model of mortality or fertility rates. `lca` produces a
 #' standard Lee-Carter model by default, although many other options are
-#' available. \code{bms} is a wrapper for \code{lca} and returns a model based
+#' available. `bms` is a wrapper for `lca` and returns a model based
 #' on the Booth-Maindonald-Smith methodology.
 #'
 #'
 #' All mortality or fertility data are assumed to be in matrices of
-#' mortality or fertility rates within \code{data$rate}. Each row is one age group
+#' mortality or fertility rates within `data$rate`. Each row is one age group
 #' (assumed to be single years). Each column is one year. The
-#' function produces a model for the \code{series} mortality or fertility rate matrix
-#' within \code{data$rate}. Forecasts from this model can be obtained using \code{\link{forecast.lca}}.
+#' function produces a model for the `series` mortality or fertility rate matrix
+#' within `data$rate`. Forecasts from this model can be obtained using [forecast.lca()].
 #'
 #' @param data demogdata object of type \dQuote{mortality} or
 #'   \dQuote{fertility}. Output from read.demogdata.
@@ -24,51 +24,59 @@
 #'   values (1x1)
 #' @param years years to include in fit. Default: all available years.
 #' @param ages ages to include in fit. Default: all available ages up to
-#'   \code{max.age}.
+#'   `max.age`.
 #' @param max.age upper age to include in fit. Ages beyond this are collapsed
 #'   into the upper age group.
 #' @param adjust method to use for adjustment of coefficients \eqn{k_t kt}.
 #'   Possibilities are \dQuote{dxt} (BMS method), \dQuote{dt} (Lee-Carter
 #'   method), \dQuote{e0} (method based on life expectancy) and \dQuote{none}.
-#'   Defaults are \dQuote{dxt} for \code{bms()} and \dQuote{dt} for
-#'   \code{lca()}.
+#'   Defaults are \dQuote{dxt} for `bms()` and \dQuote{dt} for
+#'   `lca()`.
 #' @param chooseperiod If TRUE, it will choose the best fitting period.
 #' @param minperiod Minimum number of years to include in fitting period if
 #'   chooseperiod=TRUE.
 #' @param breakmethod method to use for identifying breakpoints if
 #'   chooseperiod=TRUE. Possibilities are \dQuote{bai} (Bai's method computed
-#'   using \code{\link[strucchange]{breakpoints}} in the strucchange package)
+#'   using [strucchange::breakpoints()] in the strucchange package)
 #'   and \dQuote{bms} (method based on mean deviance ratios described in BMS).
 #' @param scale If TRUE, it will rescale bx and kt so that kt has drift
 #'   parameter = 1.
 #' @param restype method to use for calculating residuals. Possibilities are
 #'   \dQuote{logrates}, \dQuote{rates} and \dQuote{deaths}.
-#' @param interpolate If TRUE, it will estimate any zero mortality or fertility
-#'   rates using the same age group from nearby years.
+#' @param interpolate If TRUE, it will estimate any zero or missing mortality
+#'   or fertility rates using the same age group from nearby years. Ages with
+#'   no positive rate in any year are then estimated in each year by
+#'   interpolating log rates between the nearest ages with data (or, at the
+#'   youngest and oldest ages, by the rate of the nearest age with data).
 #'
 #' @return Object of class \dQuote{lca} with the following components:
 #' \item{label}{Name of region}
-#' \item{age}{Ages from \code{data} object.}
-#' \item{year}{Years from \code{data} object.}
-#' \item{<series>}{Matrix of mortality or fertility data as contained in \code{data}. It takes the name given by the series argument.}
+#' \item{age}{Ages from `data` object.}
+#' \item{year}{Years from `data` object.}
+#' \item{`<series>`}{Matrix of mortality or fertility data as contained in `data`. It takes the name given by the series argument.}
 #' \item{ax}{Average deathrates across fitting period}
 #' \item{bx}{First principal component in Lee-Carter model}
 #' \item{kt}{Coefficient of first principal component}
 #' \item{residuals}{Functional time series of residuals.}
 #' \item{fitted}{Functional time series containing estimated mortality or fertility rates from model}
 #' \item{varprop}{Proportion of variance explained by model.}
-#' \item{y}{The data stored as a functional time series object.}
+#' \item{y}{The log rates stored as a functional time series object.}
 #' \item{mdev}{Mean deviance of total and base lack of fit, as described in Booth, Maindonald and Smith.}
+#' \item{adjust.failed}{Data frame of the years in which no \eqn{k_t} reproduces the
+#'   observed total deaths (`adjust = "dt"`) or life expectancy (`adjust = "e0"`),
+#'   with the \eqn{k_t} used and `reldiff`, the relative difference between the fitted
+#'   and observed values. The \eqn{k_t} used is the closest value found, or the unadjusted
+#'   \eqn{k_t} if it is closer. It has no rows when every year was adjusted.}
 #'
 #' @references Booth, H., Maindonald, J., and Smith, L. (2002) Applying Lee-Carter
-#' under conditions of variable mortality decline. \emph{Population Studies}, \bold{56}, 325-336.
+#' under conditions of variable mortality decline. *Population Studies*, **56**, 325-336.
 #'
-#' Lee, R.D., and Carter, L.R. (1992) Modeling and forecasting US mortality. \emph{Journal of
-#'   the American Statistical Association}, \bold{87}, 659-671.
+#' Lee, R.D., and Carter, L.R. (1992) Modeling and forecasting US mortality. *Journal of
+#'   the American Statistical Association*, **87**, 659-671.
 #'
 #' @author Heather Booth, Leonie Tickle, John Maindonald and Rob J Hyndman.
 #'
-#' @seealso \code{\link{forecast.lca}}, \code{\link{plot.lca}}, \code{\link{summary.lca}}, \code{\link{fdm}}
+#' @seealso [forecast.lca()], [plot.lca()], [summary.lca()], [fdm()]
 #' @examples
 #' \dontrun{
 #' france.LC1 <- lca(fr.mort, adjust = "e0")
@@ -137,14 +145,7 @@ lca <- function(
 
   # Interpolate where rates are zero
   if (interpolate) {
-    # Remove missing values
-    mx[is.na(mx)] <- 0
-    if (sum(abs(mx) < 1e-9, na.rm = TRUE) > 0) {
-      warning("Replacing zero values with estimates")
-      for (i in 1:n) {
-        mx[i, ] <- fill.zero(mx[i, ])
-      }
-    }
+    mx <- fill.zero.matrix(mx, ages)
   }
 
   # Transpose data and get deaths and logrates
@@ -157,8 +158,19 @@ lca <- function(
 
   # Do SVD
   ax <- apply(logrates, 2, mean, na.rm = TRUE) # ax is mean of logrates by column
-  if (sum(ax < -1e9) > 0) {
-    stop(sprintf("Some %s rates are zero.\n Try reducing the maximum age or setting interpolate=TRUE.", data$type))
+  empty <- is.na(ax)
+  if (any(empty)) {
+    stop(sprintf(
+      "No positive %s rates in any year at %s.\n Try reducing the maximum age or setting interpolate=TRUE.",
+      data$type, age.list(ages[empty])
+    ))
+  }
+  gaps <- colSums(is.na(logrates)) > 0
+  if (any(gaps)) {
+    stop(sprintf(
+      "Zero or missing %s rates in some years at %s.\n Try setting interpolate=TRUE.",
+      data$type, age.list(ages[gaps])
+    ))
   }
   clogrates <- sweep(logrates, 2, ax) # central log rates (with ax subtracted) (dimensions m*n)
   svd.mx <- svd(clogrates)
@@ -178,6 +190,9 @@ lca <- function(
   ktse <- stats::predict(stats::lm(kt ~ x), se.fit = TRUE)$se.fit
   ktse[is.na(ktse)] <- 1
   agegroup <- ages[4] - ages[3]
+  # Relative difference left in the matched total (deaths or e0) in years
+  # where no kt reproduces it; NA where the adjustment succeeded
+  failed <- rep(NA_real_, m)
 
   if (adjust == "dxt") {
     options(warn = -1) # Prevent warnings on non-integer population values
@@ -197,12 +212,12 @@ lca <- function(
     }
     for (i in 1:m)
     {
-      if (i == 1) {
-        guess <- kt[1]
-      } else {
-        guess <- mean(c(ktadj[i - 1], kt[i]))
-      }
-      ktadj[i] <- findroot(FUN, guess = guess, margin = 3 * ktse[i], ax = ax, bx = bx, popi = pop[i, ], Dt = sum(as.numeric(deaths[i, ])))
+      # Do not start from a previous year that could not be adjusted
+      previous <- if (i > 1 && is.na(failed[i - 1])) ktadj[i - 1]
+      Dt <- sum(as.numeric(deaths[i, ]))
+      root <- adjust_kt(FUN, kt = kt[i], previous = previous, target = Dt, margin = 3 * ktse[i], ax = ax, bx = bx, popi = pop[i, ], Dt = Dt)
+      ktadj[i] <- root$kt
+      failed[i] <- root$reldiff
       logdeathsadj[, i] <- z[, i] + bx * ktadj[i]
     }
   } else if (adjust == "e0") {
@@ -212,12 +227,11 @@ lca <- function(
     }
     for (i in 1:m)
     {
-      if (i == 1) {
-        guess <- kt[1]
-      } else {
-        guess <- mean(c(ktadj[i - 1], kt[i]))
-      }
-      ktadj[i] <- findroot(FUN2, guess = guess, margin = 3 * ktse[i], e0i = e0[i], ax = ax, bx = bx, agegroup = agegroup, series = series, startage = startage)
+      # Do not start from a previous year that could not be adjusted
+      previous <- if (i > 1 && is.na(failed[i - 1])) ktadj[i - 1]
+      root <- adjust_kt(FUN2, kt = kt[i], previous = previous, target = e0[i], margin = 3 * ktse[i], e0i = e0[i], ax = ax, bx = bx, agegroup = agegroup, series = series, startage = startage)
+      ktadj[i] <- root$kt
+      failed[i] <- root$reldiff
     }
   } else if (adjust == "none") {
     ktadj <- kt
@@ -226,7 +240,6 @@ lca <- function(
   }
 
   kt <- ktadj
-
   # Find linear section of kt and refit
   if (chooseperiod) {
     if (breakmethod == "bai") {
@@ -236,10 +249,12 @@ lca <- function(
       # Omit breakpoints less than minperiod from end
       bp <- bp[bp <= (m - minperiod)]
       bestbreak <- max(bp)
-      return(lca(data, series, year[(bestbreak + 1):m],
-        ages = ages, max.age = max.age,
-        adjust = adjust, interpolate = interpolate, chooseperiod = FALSE, scale = scale
-      ))
+      out <- lca(data, series, year[(bestbreak + 1):m],
+        ages = ages, max.age = max.age, adjust = adjust, interpolate = interpolate,
+        chooseperiod = FALSE, scale = scale, restype = restype
+      )
+      out$call <- match.call()
+      return(out)
     } else {
       RS <- devlin <- devadd <- numeric(m - 2)
       for (i in 1:(m - 2))
@@ -251,13 +266,25 @@ lca <- function(
       }
       bestbreak <- order(RS[1:(m - minperiod)])[1] - 1
       out <- lca(data, series, year[(bestbreak + 1):m],
-        ages = ages, max.age = max.age,
-        adjust = adjust, chooseperiod = FALSE, interpolate = interpolate, scale = scale
+        ages = ages, max.age = max.age, adjust = adjust, chooseperiod = FALSE,
+        interpolate = interpolate, scale = scale, restype = restype
       )
+      out$call <- match.call()
       out$mdevs <- ts(cbind(devlin, devadd, RS), start = startyear, deltat = deltat)
       dimnames(out$mdevs)[[2]] <- c("Mean deviance total", "Mean deviance base", "Mean deviance ratio")
       return(out)
     }
+  }
+
+  adjust.failed <- data.frame(year = year, kt = kt, reldiff = failed)[!is.na(failed), ]
+  rownames(adjust.failed) <- NULL
+  if (nrow(adjust.failed) > 0L) {
+    warning(sprintf(
+      "No kt reproduces the observed %s in %d year%s (%s); fitted %s differ by up to %.1f%%. See $adjust.failed.",
+      ifelse(adjust == "dt", "deaths", "life expectancy"), nrow(adjust.failed),
+      ifelse(nrow(adjust.failed) == 1L, "", "s"), paste(adjust.failed$year, collapse = ", "),
+      ifelse(adjust == "dt", "deaths", "life expectancies"), 100 * max(abs(adjust.failed$reldiff))
+    ), call. = FALSE)
   }
 
   # Estimate rates from fitted values and get residuals
@@ -308,7 +335,7 @@ lca <- function(
     label = data$label, age = ages, year = year, mx = t(mx),
     ax = ax, bx = bx, kt = ts(kt, start = startyear, deltat = deltat), residuals = residuals, fitted = fitted,
     varprop = svd.mx$d[1]^2 / sum(svd.mx$d^2),
-    y = fts(ages, t(mx),
+    y = fts(ages, t(logrates),
       start = years[1], frequency = 1 / deltat, xname = "Age",
       yname = ifelse(data$type == "mortality", "Mortality", "Fertility")
     ),
@@ -318,6 +345,7 @@ lca <- function(
   output$call <- match.call()
   names(output$mdev) <- c("Mean deviance base", "Mean deviance total")
   output$adjust <- adjust
+  output$adjust.failed <- adjust.failed
   output$type <- data$type
   return(structure(output, class = "lca"))
 }
@@ -406,31 +434,31 @@ printout <- function(output) {
   rownames(junk2) <- output$year
   colnames(junk2) <- c("IE", "ISE", "IPE", "IAPE")
   cat(paste("\nAverages across ages:\n"))
-  print(round(apply(junk1, 2, mean), 5))
+  print(round(colMeans(junk1, na.rm = TRUE), 5))
   cat(paste("\nAverages across years:\n"))
-  print(round(apply(junk2, 2, mean), 5))
+  print(round(colMeans(junk2, na.rm = TRUE), 5))
   cat("\n")
 }
 
 # Function performs predictions of k and life expectancy based on leecarter results (in lcaout)
 
-#' Forecast demogdata data using Lee-Carter method.
+#' Forecast demogdata data using Lee-Carter method
 #'
 #' The kt coefficients are forecast using a random walk with drift.
 #' The forecast coefficients are then multiplied by bx to
 #' obtain a forecast demographic rate curve.
 #'
-#' @param object Output from \code{\link{lca}}.
+#' @param object Output from [lca()].
 #' @param h Number of years ahead to forecast.
 #' @param se Method used for computation of standard error. Possibilities: \dQuote{innovdrift} (innovations and drift) and \dQuote{innovonly} (innovations only).
 #' @param jumpchoice Method used for computation of jumpchoice. Possibilities: \dQuote{actual} (use actual rates from final year) and \dQuote{fit} (use fitted rates).
 #' @param level Confidence level for prediction intervals.
 #' @param ... Other arguments.
 #'
-#' @return Object of class \code{fmforecast} with the following components:
+#' @return Object of class `fmforecast` with the following components:
 #' \item{label}{Region from which the data are taken.}
-#' \item{age}{Ages from \code{object}.}
-#' \item{year}{Years from \code{object}.}
+#' \item{age}{Ages from `object`.}
+#' \item{year}{Years from `object`.}
 #' \item{rate}{List of matrices containing forecasts, lower bound and upper bound of prediction intervals.
 #'   Point forecast matrix takes the same name as the series that has been forecast.}
 #' \item{fitted}{Matrix of one-step forecasts for historical data}
@@ -441,7 +469,7 @@ printout <- function(output) {
 #' \item{model}{Details about the fitted model}
 #'
 #' @author Rob J Hyndman
-#' @seealso \code{\link{lca}}, \code{\link{plot.fmforecast}}
+#' @seealso [lca()], [plot.fmforecast()]
 #' @examples
 #' france.lca <- lca(fr.mort, adjust = "e0")
 #' france.fcast <- forecast(france.lca, 50)
@@ -545,50 +573,69 @@ residuals.lca <- function(object, ...) {
 }
 
 
-findroot <- function(FUN, guess, margin, try = 1, ...) {
+# Adjust kt for one year so that FUN(kt, ...), the observed value (target) minus
+# the fitted value, is zero. previous is the adjusted kt of the previous year,
+# if there is one. Returns the adjusted kt, and the relative difference between
+# the fitted and observed values if they differ by more than 0.1% (NA otherwise).
+adjust_kt <- function(FUN, kt, previous, target, margin, ...) {
+  root <- findroot(FUN, guess = mean(c(previous, kt)), margin = margin, ...)
+  # Use the unadjusted kt if it is closer than the value found
+  candidates <- c(root, kt)
+  errors <- vapply(candidates, function(p) FUN(p, ...), numeric(1))
+  best <- which.min(abs(errors))
+  reldiff <- -errors[best] / target
+  if (isTRUE(abs(reldiff) < 1e-3)) {
+    reldiff <- NA_real_
+  }
+  list(kt = candidates[best], reldiff = reldiff)
+}
+
+# Find p such that FUN(p, ...) = 0. If no root is found, returns the value
+# minimising FUN^2, or NA if that fails too.
+findroot <- function(FUN, guess, margin, attempt = 1, ...) {
   # First try in successively larger intervals around best guess
-  for (i in 1:5)
-  {
-    rooti <- try(stats::uniroot(FUN, interval = guess + i * margin / 3 * c(-1, 1), ...), silent = TRUE)
-    if (!inherits(rooti, "try-error")) {
+  for (i in 1:5) {
+    rooti <- try(
+      stats::uniroot(FUN, interval = guess + i * margin / 3 * c(-1, 1), ...),
+      silent = TRUE
+    )
+    if (!(inherits(rooti, "try-error"))) {
       return(rooti$root)
     }
   }
   # No luck. Try really big intervals
-  rooti <- try(stats::uniroot(FUN, interval = guess + 10 * margin * c(-1, 1), ...), silent = TRUE)
-  if (!inherits(rooti, "try-error")) {
+  rooti <- try(
+    stats::uniroot(FUN, interval = guess + 10 * margin * c(-1, 1), ...),
+    silent = TRUE
+  )
+  if (!(inherits(rooti, "try-error"))) {
     return(rooti$root)
   }
 
   # Still no luck. Try guessing root using quadratic approximation
-  if (try < 3) {
+  if (attempt < 3) {
     root <- try(quadroot(FUN, guess, 10 * margin, ...), silent = TRUE)
-    if (!inherits(root, "try-error")) {
-      return(findroot(FUN, root, margin, try + 1, ...))
+    if (!(inherits(root, "try-error"))) {
+      return(findroot(FUN, root, margin, attempt + 1, ...))
     }
     root <- try(quadroot(FUN, guess, 20 * margin, ...), silent = TRUE)
-    if (!inherits(root, "try-error")) {
-      return(findroot(FUN, root, margin, try + 1, ...))
+    if (!(inherits(root, "try-error"))) {
+      return(findroot(FUN, root, margin, attempt + 1, ...))
     }
   }
 
   # Finally try optimization
-  root <- try(newroot(FUN, guess, ...), silent = TRUE)
-  if (!inherits(root, "try-error")) {
-    return(root)
-  } else {
-    root <- try(newroot(FUN, guess - margin, ...), silent = TRUE)
+  for (start in guess + c(0, -1, 1) * margin) {
+    root <- try(newroot(FUN, start, ...), silent = TRUE)
+    if (!(inherits(root, "try-error"))) {
+      if (isTRUE(FUN(guess, ...) * FUN(root, ...) < 0)) {
+        # The search passed over a root, which must lie between these values
+        root <- stats::uniroot(FUN, interval = sort(c(guess, root)), ...)$root
+      }
+      return(root)
+    }
   }
-  if (!inherits(root, "try-error")) {
-    return(root)
-  } else {
-    root <- try(newroot(FUN, guess + margin, ...), silent = TRUE)
-  }
-  if (!inherits(root, "try-error")) {
-    return(root)
-  } else {
-    stop("Unable to find root")
-  }
+  NA_real_
 }
 
 quadroot <- function(FUN, guess, margin, ...) {
@@ -622,13 +669,50 @@ newroot <- function(FUN, guess, ...) {
   fred <- function(x, ...) {
     (FUN(x, ...)^2)
   }
-  junk <- stats::nlm(fred, guess, ...)
-  if (abs(junk$minimum) / fred(guess, ...) > 1e-6) {
-    warning("No root exists. Returning closest")
-  }
-  return(junk$estimate)
+  # nlm() warns whenever FUN overflows during the search
+  suppressWarnings(stats::nlm(fred, guess, ...))$estimate
 }
 
+
+# Replace zero and missing rates in a matrix (ages x years) with estimates.
+# Ages with some positive rates are interpolated over years; ages with none
+# are then interpolated over ages on the log scale in each year.
+fill.zero.matrix <- function(mx, ages) {
+  mx[is.na(mx)] <- 0
+  zero <- abs(mx) < 1e-9
+  if (!any(zero)) {
+    return(mx)
+  }
+  empty <- rowSums(!zero) == 0
+  if (all(empty)) {
+    stop("No positive rates at any age, so zero rates cannot be estimated.")
+  }
+  msg <- "Replacing zero values with estimates"
+  if (any(empty)) {
+    msg <- sprintf(
+      "%s. No positive rates in any year at %s; estimating them from neighbouring ages.",
+      msg, age.list(ages[empty])
+    )
+  }
+  warning(msg, call. = FALSE)
+  for (i in which(!empty)) {
+    mx[i, ] <- fill.zero(mx[i, ])
+  }
+  if (any(empty)) {
+    if (sum(!empty) == 1L) {
+      mx[empty, ] <- rep(mx[!empty, ], each = sum(empty))
+    } else {
+      for (j in seq_len(ncol(mx))) {
+        mx[empty, j] <- exp(stats::approx(ages[!empty], log(mx[!empty, j]), ages[empty], rule = 2)$y)
+      }
+    }
+  }
+  mx
+}
+
+age.list <- function(ages) {
+  paste0(if (length(ages) == 1L) "age " else "ages ", paste(ages, collapse = ", "))
+}
 
 # Replace zeros with interpolated values
 fill.zero <- function(x, method = "constant") {

@@ -1,3 +1,34 @@
+#' Calculate net migration from mortality and fertility data
+#'
+#' Function to compute the net number of migrants in each year and for each
+#' age, based on the total population numbers, deaths and births in each year.
+#'
+#' @param mort Demogdata object of type `"mortality"`
+#' @param fert Demogdata object of type `"fertility"`
+#' @param startyearpop Demogdata object containing population data for first
+#'   year of calculation.
+#' @param mfratio Male-female ratio to be used in simulating births.
+#'
+#' @return Object of class "demogdata" with the following components:
+#' \item{year}{Vector of years}
+#' \item{age}{Vector of ages}
+#' \item{rate}{List containing matrices of net migration numbers (not "rates")
+#'   with one age group per row and one column per year. Names of matrices are
+#'   the same as for `mort$rate`.}
+#' \item{pop}{List containing matrices of populations in same form as
+#'   `rate` and containing population numbers.}
+#' \item{type}{Type of object. In this case, "migration".}
+#' \item{label}{label from `mort$label`}
+#'
+#' @seealso [demogdata()]
+#' @author Rob J Hyndman
+#' @keywords manip
+#' @examples
+#' \dontrun{
+#' require(addb)
+#' aus.mig <- netmigration(australia, aus.fertility)
+#' plot(aus.mig)
+#' }
 #' @export
 netmigration <- function(mort, fert, startyearpop = mort, mfratio = 1.05) {
   # Basic checks on inputs
@@ -78,9 +109,9 @@ netmigration <- function(mort, fert, startyearpop = mort, mfratio = 1.05) {
 #'
 #' Simulate future sample paths of a population using functional models for mortality, fertility and migration.
 #'
-#' @param mort Forecasts of class \code{fmforecast2} for mortality.
-#' @param fert Forecasts of class \code{fmforecast} for female fertility.
-#' @param mig Forecasts of class \code{fmforecast2} for net migration.
+#' @param mort Forecasts of class `fmforecast2` for mortality.
+#' @param fert Forecasts of class `fmforecast` for female fertility.
+#' @param mig Forecasts of class `fmforecast2` for net migration.
 #' @param firstyearpop Population for first year of simulation.
 #' @param N Number of sample paths to simulate.
 #' @param mfratio Male-female ratio used in distributing births.
@@ -90,7 +121,7 @@ netmigration <- function(mort, fert, startyearpop = mort, mfratio = 1.05) {
 #' The arrays are of dimension (p,h,N) where p is the number of age groups, h is the forecast horizon
 #' and N is the number of simulated sample paths.
 #' @author Rob J Hyndman
-#' @seealso \code{\link{simulate.fmforecast}}, \code{\link{simulate.fmforecast2}}.
+#' @seealso [simulate.fmforecast()], [simulate.fmforecast2()].
 #' @examples
 #' \dontrun{
 #' require(addb)
@@ -109,7 +140,6 @@ netmigration <- function(mort, fert, startyearpop = mort, mfratio = 1.05) {
 #' # Simulate
 #' aus.sim <- pop.sim(mort.fcast, fert.fcast, mig.fcast, australia)
 #' }
-#'
 #' @keywords models
 #' @export
 pop.sim <- function(mort, fert = NULL, mig = NULL, firstyearpop, N = 100, mfratio = 1.05, bootstrap = FALSE) {
@@ -278,8 +308,10 @@ pop.sim <- function(mort, fert = NULL, mig = NULL, firstyearpop, N = 100, mfrati
       Em0 <- 0.5 * (Rm[1] + Rm20)
       Df0 <- rpois(1, Ef0 * mort.sim$female[1, j, i])
       Dm0 <- rpois(1, Em0 * mort.sim$male[1, j, i])
-      f0f <- cohDfB / (Ef0 * mort.sim$female[1, j, i])
-      f0m <- cohDmB / (Em0 * mort.sim$male[1, j, i])
+      # Share of infant deaths among births; 0 when no infant deaths are expected
+      # (e.g., no births and no population at age 0), avoiding 0/0
+      f0f <- if (Ef0 > 0) cohDfB / (Ef0 * mort.sim$female[1, j, i]) else 0
+      f0m <- if (Em0 > 0) cohDmB / (Em0 * mort.sim$male[1, j, i]) else 0
       cohDfB <- f0f * Df0
       cohDmB <- f0m * Dm0
 
@@ -299,7 +331,8 @@ pop.sim <- function(mort, fert = NULL, mig = NULL, firstyearpop, N = 100, mfrati
     }
   }
   # Set up names of years
-  dimnames(pop.m)[[2]] <- dimnames(pop.m)[[2]] <- firstyr + (1:h) - 1
+  # Step j applies year (firstyr + j - 1) rates, giving population at firstyr + j
+  dimnames(pop.m)[[2]] <- dimnames(pop.f)[[2]] <- firstyr + (1:h)
 
   # Return all sample paths
   return(list(male = pop.m, female = pop.f))

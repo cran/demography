@@ -6,23 +6,30 @@
 #' Computes period and cohort lifetables from mortality rates for multiple years.
 #'
 #' For period lifetables, all years and all ages specified are included in the tables. For cohort lifetables,
-#' if \code{ages} takes a scalar value, then the cohorts are taken to be of that age in each year contained in \code{years}.
-#' But if \code{ages} is a vector of values, then the cohorts are taken to be of those ages in the first year contained in \code{years}.
+#' if `ages` takes a scalar value, then the cohorts are taken to be of that age in each year contained in `years`.
+#' But if `ages` is a vector of values, then the cohorts are taken to be of those ages in the first year contained in `years`.
 #'
-#' For example, if \code{ages=0} then lifetables of the birth cohorts for all years in \code{years} are computed. On the other hand,
-#' if \code{ages=0:100} and \code{years=1950:2010}, then lifetables of each age cohort in 1950 are computed.
+#' For example, if `ages=0` then lifetables of the birth cohorts for all years in `years` are computed. On the other hand,
+#' if `ages=0:100` and `years=1950:2010`, then lifetables of each age cohort in 1950 are computed.
+#'
+#' When `data` is a forecast from [forecast.fdm()] or [forecast.lca()] and `type="cohort"`,
+#' the cohorts are followed back into the historical data to which the model was fitted. So the cohort mortality rates
+#' (`mx`) are observed rates for years up to the end of the data, and forecast rates after that.
+#' By default, the cohorts are then the age cohorts in the first forecast year. Use `years` to choose others.
+#' For coherent forecasts from [forecast.fdmpr()], pass one component, such as `fcast$male`.
 #'
 #' In all cases, \eqn{q_x = m_x/(1+[(1-a_x)m_x])}{qx = mx/(1 + ((1-ax) * mx))} as per Chiang (1984).
 #'
 #' Warning: the code has only been tested for data based on single-year age groups.
 #'
-#' @param data Demogdata object such as obtained from \code{\link{read.demogdata}},
-#' \code{\link{forecast.fdm}} or \code{\link{forecast.lca}}.
-#' @param series Name of series to use.  Default is the first series in \code{data[["rate"]]}.
+#' @param data Demogdata object such as obtained from [read.demogdata()],
+#' [forecast.fdm()] or [forecast.lca()].
+#' @param series Name of series to use.  Default is the first series in `data[["rate"]]`.
 #' @param years Vector indicating which years to include in the tables.
 #' @param ages Vector indicating which ages to include in table.
-#' @param max.age Age for last row. Ages beyond this are combined.
-#' @param type Type of lifetable: \code{period} or \code{cohort}.
+#' @param max.age Age for last row. Ages beyond this are combined. The default caps the table at 100;
+#' set `max.age` explicitly to use older ages, such as `max.age = 110`.
+#' @param type Type of lifetable: `period` or `cohort`.
 #'
 #' @return Object of class \dQuote{lifetable} containing the following components:
 #' \item{label}{Name of region from which data are taken.}
@@ -39,14 +46,14 @@
 #' Note that the lifetables themselves are not returned, only their components. However, there is a print method that constructs (and returns)
 #' the lifetables from the above components.
 #'
-#' @seealso \code{\link{life.expectancy}}
+#' @seealso [life.expectancy()]
 #' @author Heather Booth, Leonie Tickle, Rob J Hyndman, John Maindonald and Timothy Miller
 #' @references
-#' Chiang CL. (1984) \emph{The life table and its applications}. Robert E Krieger Publishing Company: Malabar.
+#' Chiang CL. (1984) *The life table and its applications*. Robert E Krieger Publishing Company: Malabar.
 #'
-#' Keyfitz, N, and Caswell, H. (2005) \emph{Applied mathematical demography}, Springer-Verlag: New York.
+#' Keyfitz, N, and Caswell, H. (2005) *Applied mathematical demography*, Springer-Verlag: New York.
 #'
-#' Preston, S.H., Heuveline, P., and Guillot, M. (2001) \emph{Demography: measuring and modeling population processes}. Blackwell
+#' Preston, S.H., Heuveline, P., and Guillot, M. (2001) *Demography: measuring and modeling population processes*. Blackwell
 #'
 #' @examples
 #' france.lt <- lifetable(fr.mort)
@@ -63,6 +70,11 @@
 #'
 #' # Partial cohort lifetables for 1950
 #' lifetable(fr.mort, years = 1950)
+#'
+#' # Cohort lifetable of those born in 1950, observed rates to 2006 then forecasts
+#' france.fcast50 <- forecast(france.LC, h = 50)
+#' lt1950 <- lifetable(france.fcast50, type = "cohort", ages = 0, years = 1950)
+#' lt1950$qx
 #' @keywords models
 #' @export
 lifetable <- function(
@@ -78,14 +90,22 @@ lifetable <- function(
   if (!is.el(series, names(data$rate))) {
     stop(paste("Series", series, "not found"))
   }
-  if (is.na(sum(match(years, data$year)))) {
-    stop("Years not present in data")
-  }
   sex <- series
   if (sex != "female" & sex != "male" & sex != "total") {
     if (is.element("model", names(data))) {
       sex <- names(data$model)[4]
     }
+  }
+  if (type == "cohort" && is.element("fmforecast", class(data))) {
+    # Follow cohorts back into the data the model was fitted to
+    force(years)
+    force(ages)
+    force(max.age)
+    data <- forecast_history(data, add.forecast = TRUE, series = series)
+    names(data$rate) <- series
+  }
+  if (is.na(sum(match(years, data$year)))) {
+    stop("Years not present in data")
   }
   na <- length(data$age)
   if (na > 4) {
@@ -348,14 +368,14 @@ lt <- function(mx, startage = 0, agegroup = 5, sex) {
 #'
 #' plots life expectancy for each age and each year as functional time series.
 #'
-#' @param x Output from \code{\link{lifetable}}.
+#' @param x Output from [lifetable()].
 #' @param years Years to plot. Default: all available years.
 #' @param main Main title.
 #' @param xlab Label for x-axis.
 #' @param ylab Label for y-axis.
-#' @param ... Additional arguments passed to \code{\link[rainbow]{plot.fds}}.
+#' @param ... Additional arguments passed to [rainbow::plot.fds()].
 #'
-#' @seealso \code{\link{life.expectancy}}, \code{\link{lifetable}}.
+#' @seealso [life.expectancy()], [lifetable()].
 #' @author Rob J Hyndman
 #' @examples
 #' france.lt <- lifetable(fr.mort)
@@ -418,7 +438,7 @@ as.data.frame.lifetable <- function(x, ...) {
   if (x$type == "period") {
     year <- x$year
   } else {
-    year <- as.numeric(colnames(x$ex))
+    year <- as.numeric(sub(" age .*", "", colnames(x$ex)))
   }
   outlist <- vector(length = ny, mode = "list")
   for (i in seq(ny)) {
@@ -446,6 +466,37 @@ print.lifetable <- function(x, digits = 4, ...) {
   invisible(out)
 }
 
+# Historical rates of the model behind a mortality forecast, as a demogdata
+# object. With add.forecast = TRUE, the forecast rates follow the historical
+# ones, as needed to follow cohorts from the past into the forecast period.
+# Future populations repeat the last observed year.
+forecast_history <- function(data, add.forecast = FALSE, series = 1) {
+  hdata <- list(
+    year = data$model$year, age = data$model$age,
+    type = data$type, label = data$model$label, lambda = data$lambda
+  )
+  hdata$rate <- list(data$model[[4]])
+  if (min(hdata$rate[[1]], na.rm = TRUE) < 0 | !is.null(data$model$ratio)) { # Transformed
+    hdata$rate <- list(InvBoxCox(hdata$rate[[1]], data$lambda))
+  }
+  if (add.forecast) {
+    hdata$year <- c(hdata$year, data$year)
+    hdata$rate <- list(cbind(hdata$rate[[1]], data$rate[[series]]))
+  }
+  names(hdata$rate) <- names(data$model)[4]
+  if (!is.null(data$model$pop)) {
+    hdata$pop <- list(data$model$pop)
+    names(hdata$pop) <- names(hdata$rate)
+    if (add.forecast) {
+      n <- ncol(hdata$pop[[1]])
+      h <- length(hdata$year) - n
+      hdata$pop[[1]] <- cbind(hdata$pop[[1]], matrix(rep(hdata$pop[[1]][, n], h), nrow = nrow(hdata$pop[[1]]), ncol = h))
+    }
+  }
+  class(hdata) <- "demogdata"
+  hdata
+}
+
 # Compute expected age from single year mortality rates
 get.e0 <- function(x, agegroup, sex, startage = 0) {
   lt(x, startage, agegroup, sex)$ex[1]
@@ -454,27 +505,32 @@ get.e0 <- function(x, agegroup, sex, startage = 0) {
 # Compute expected ages for multiple years
 #' Estimate life expectancy from mortality rates
 #'
-#' All three functions estimate life expectancy from \code{lifetable}.
-#' The function \code{flife.expectancy} is primarily designed for forecast life expectancies and will optionally
+#' All three functions estimate life expectancy from `lifetable`.
+#' The function `flife.expectancy` is primarily designed for forecast life expectancies and will optionally
 #' produce prediction intervals. Where appropriate, it will package the results as a forecast object
 #' which makes it much easier to product nice plots of forecast life expectancies.
-#' The \code{e0} function is a shorthand wrapper for \code{flife.expectancy} with \code{age=0}.
+#' The `e0` function is a shorthand wrapper for `flife.expectancy` with `age=0`, so `data`
+#' must include age 0. For life expectancy at another age, use `flife.expectancy` with `age` set.
 #'
 #' @return Time series of life expectancies (one per year), or a forecast object of life expectancies (one per year).
 #'
-#' @param data Demogdata object of type \dQuote{mortality} such as obtained from \code{\link{read.demogdata}},
-#' or an object of class \code{fmforecast} such as the output from  \code{\link{forecast.fdm}} or \code{\link{forecast.lca}},
-#' or an object of class \code{fmforecast2} such as the output from \code{\link{forecast.fdmpr}}.
+#' @param data Demogdata object of type \dQuote{mortality} such as obtained from [read.demogdata()],
+#' or an object of class `fmforecast` such as the output from  [forecast.fdm()] or [forecast.lca()],
+#' or an object of class `fmforecast2` such as the output from [forecast.fdmpr()].
 #' @param series Name of mortality series to use. Default is the first demogdata series in data.
 #' @param years Vector indicating which years to use.
-#' @param type Either \code{period} or \code{cohort}.
+#' @param type Either `period` or `cohort`.
 #' @param age Age at which life expectancy is to be calculated.
-#' @param max.age Maximum age for life table calculation.
+#' @param max.age Maximum age for life table calculation. Ages beyond this are combined into an open upper age group.
+#' The default is the smaller of 100 and the highest age in `data` for demogdata objects, and the highest age
+#' in `data` for forecasts. Set it explicitly to use older ages, such as `max.age = 110`.
+#' Note that [lca()] combines ages above its own `max.age` (100 by default) before fitting,
+#' so forecasts from it only go beyond 100 if the model was fitted with a higher `max.age`.
 #' @param PI If TRUE, produce a prediction interval.
 #' @param nsim Number of simulations to use when computing a prediction interval.
-#' @param ... Other arguments passed to \code{simulate} when producing prediction intervals.
+#' @param ... Other arguments passed to `simulate` when producing prediction intervals.
 #'
-#' @seealso \code{\link{lifetable}}
+#' @seealso [lifetable()]
 #' @author Rob J Hyndman
 #' @examples
 #' plot(life.expectancy(fr.mort), ylab = "Life expectancy")
@@ -491,7 +547,6 @@ get.e0 <- function(x, agegroup, sex, startage = 0) {
 #' }
 #'
 #' life.expectancy(fr.mort, type = "cohort", age = 50)
-#'
 #' @keywords models
 #' @export
 life.expectancy <- function(
@@ -532,30 +587,7 @@ flife.expectancy <- function(
     if (data$type != "mortality") {
       stop("data not a mortality object")
     }
-    hdata <- list(
-      year = data$model$year, age = data$model$age,
-      type = data$type, label = data$model$label, lambda = data$lambda
-    )
-    hdata$rate <- list(data$model[[4]])
-    if (min(hdata$rate[[1]], na.rm = TRUE) < 0 | !is.null(data$model$ratio)) { # Transformed
-      hdata$rate <- list(InvBoxCox(hdata$rate[[1]], data$lambda))
-    }
-    if (type == "cohort") {
-      hdata$year <- c(hdata$year, data$year)
-      hdata$rate <- list(cbind(hdata$rate[[1]], data$rate[[1]]))
-    }
-    names(hdata$rate) <- names(data$model)[4]
-    if (!is.null(data$model$pop)) {
-      hdata$pop <- list(data$model$pop)
-      names(hdata$pop) <- names(hdata$rate)
-      if (type == "cohort") # Add bogus population for future years
-        {
-          n <- ncol(hdata$pop[[1]])
-          h <- length(hdata$year) - n
-          hdata$pop[[1]] <- cbind(hdata$pop[[1]], matrix(rep(hdata$pop[[1]][, n], h), nrow = nrow(hdata$pop[[1]]), ncol = h))
-        }
-    }
-    class(hdata) <- "demogdata"
+    hdata <- forecast_history(data, add.forecast = (type == "cohort"))
     # Fix missing values. Why are they there?
     hdata$rate[[1]][is.na(hdata$rate[[1]])] <- 1 - 1e-5
     if (is.null(max.age)) {
@@ -790,6 +822,13 @@ flife.expectancy <- function(
 e0 <- function(
     data, series = NULL, years = data$year,
     type = c("period", "cohort"), max.age = NULL, PI = FALSE, nsim = 500, ...) {
+  ages <- if (is.element("fmforecast2", class(data))) data[[1]]$age else data$age
+  if (min(ages) > 0) {
+    stop(
+      "e0() gives life expectancy at birth, but data has no age 0. ",
+      "Use flife.expectancy(data, age = ", min(ages), ") for life expectancy at age ", min(ages), "."
+    )
+  }
   flife.expectancy(data,
     series = series, years = years, age = 0,
     type = type, max.age = max.age, PI = PI, nsim = nsim, ...

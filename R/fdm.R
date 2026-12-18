@@ -17,20 +17,20 @@
 #'   upper age group.
 #' @param method Method to use for principal components decomposition.
 #'   Possibilities are \dQuote{M}, \dQuote{rapca} and \dQuote{classical}. See
-#'   \code{\link[ftsa]{ftsm}} for details.
-#' @param lambda Tuning parameter for robustness when \code{method="M"}.
+#'   [ftsa::ftsm()] for details.
+#' @param lambda Tuning parameter for robustness when `method="M"`.
 #' @param mean If TRUE, will estimate mean term in the model before computing
 #'   basis terms. If FALSE, the mean term is assumed to be zero.
 #' @param level If TRUE, will include an additional (intercept) term that
 #'   depends on the year but not on ages.
 #' @param transform If TRUE, the data are transformed with a Box-Cox
 #'   transformation before the model is fitted.
-#' @param ... Extra arguments passed to \code{\link[ftsa]{ftsm}}.
+#' @param ... Extra arguments passed to [ftsa::ftsm()].
 #'
 #' @return Object of class \dQuote{fdm} with the following components:
-#'   \item{label}{Name of country} \item{age}{Ages from \code{data} object.}
-#'   \item{year}{Years from \code{data} object.} \item{<series>}{Matrix of
-#'   demographic data as contained in \code{data}. It takes the name given by
+#'   \item{label}{Name of country} \item{age}{Ages from `data` object.}
+#'   \item{year}{Years from `data` object.} \item{`<series>`}{Matrix of
+#'   demographic data as contained in `data`. It takes the name given by
 #'   the series argument.} \item{fitted}{Matrix of fitted values.}
 #'   \item{residuals}{Residuals (difference between observed and fitted).}
 #'   \item{basis}{Matrix of basis functions evaluated at each age level (one
@@ -41,22 +41,22 @@
 #'   explained by each basis function.} \item{weights}{Weight associated with
 #'   each time period.} \item{v}{Measure of variation for each time period.}
 #'   \item{type}{Data type (mortality, fertility, etc.)} \item{y}{The data
-#'   stored as a functional time series object.}
+#'   stored as a functional time series object.} \item{transform}{Whether
+#'   `y` holds Box-Cox transformed data.}
 #'
 #' @author Rob J Hyndman
 #' @references Hyndman, R.J., and Ullah, S. (2007) Robust forecasting of
 #' mortality and fertility rates: a functional data approach.
-#' \emph{Computational Statistics & Data Analysis}, \bold{51}, 4942-4956.
-#' \url{https://robjhyndman.com/publications/funcfor/}
+#' *Computational Statistics & Data Analysis*, **51**, 4942-4956.
+#' <https://robjhyndman.com/publications/funcfor/>
 #'
-#' @seealso \code{\link[ftsa]{ftsm}}, \code{\link{forecast.fdm}}
+#' @seealso [ftsa::ftsm()], [forecast.fdm()]
 #'
 #' @examples
 #' france.fit <- fdm(fr.mort)
 #' summary(france.fit)
 #' plot(france.fit)
 #' plot(residuals(france.fit))
-#'
 #' @keywords models
 #'
 #'
@@ -121,6 +121,7 @@ fdm <- function(
     basis2 = fit$basis2,
     coeff2 = fit$coeff2,
     lambda = data$lambda,
+    transform = transform,
     call = match.call()
   )
   names(output)[4] <- series
@@ -150,11 +151,11 @@ print.fdm <- function(x, ...) {
 #' Summarizes a basis function model fitted to age-specific demographic rate
 #' data. It returns various measures of goodness-of-fit.
 #'
-#' @param object Output from \code{\link{fdm}} or \code{\link{lca}}.
+#' @param object Output from [fdm()] or [lca()].
 #' @param ... Other arguments.
 #'
-#' @seealso \code{\link{fdm}}, \code{\link{lca}}, \code{\link{bms}},
-#'   \code{\link{compare.demogdata}}
+#' @seealso [fdm()], [lca()], [bms()],
+#'   [compare.demogdata()]
 #' @author Rob J Hyndman
 #'
 #' @examples
@@ -203,23 +204,22 @@ summary.fdmpr <- function(object, ...) {
 #' useful to inspect the residuals or plot the fitted values. These functions
 #' extract the relevant information from the fit object.
 #'
-#' @param object Output from \code{\link{fdm}} or \code{\link{lca}}.
+#' @param object Output from [fdm()] or [lca()].
 #' @param ... Other arguments.
 #'
-#' @return \code{residuals.fdm} and \code{residuals.lca} produce an object of
+#' @return `residuals.fdm` and `residuals.lca` produce an object of
 #'   class \dQuote{fmres} containing the residuals from the model.
-#'   \code{fitted.fdm} and \code{fitted.lca} produce an object of class
+#'   `fitted.fdm` and `fitted.lca` produce an object of class
 #'   \dQuote{fts} containing the fitted values from the model.
 #'
 #' @author Rob J Hyndman.
 #'
-#' @seealso \code{\link{fdm}}, \code{\link{lca}}, \code{\link{bms}}
+#' @seealso [fdm()], [lca()], [bms()]
 #'
 #' @examples
 #' fit1 <- lca(fr.mort)
 #' plot(residuals(fit1))
 #' plot(fitted(fit1))
-#'
 #' @keywords models
 #' @export
 residuals.fdm <- function(object, ...) {
@@ -227,13 +227,13 @@ residuals.fdm <- function(object, ...) {
 }
 
 
-#' Forecast functional demographic model.
+#' Forecast functional demographic model
 #'
 #' The coefficients from the fitted object are forecast using a univariate time
 #' series model. The forecast coefficients are then multiplied by the basis
 #' functions to obtain a forecast demographic rate curve.
 #'
-#' @param object Output from \code{\link{fdm}}.
+#' @param object Output from [fdm()].
 #' @param h Forecast horizon.
 #' @param level Confidence level for prediction intervals.
 #' @param jumpchoice If "actual", the forecasts are bias-adjusted by the
@@ -242,25 +242,25 @@ residuals.fdm <- function(object, ...) {
 #' @param method Forecasting method to be used.
 #' @param warnings If TRUE, warnings arising from the forecast models for
 #'   coefficients will be shown. Most of these can be ignored, so the default is
-#'   \code{warnings=FALSE}.
-#' @param ... Other arguments as for \code{\link[ftsa]{forecast.ftsm}}.
+#'   `warnings=FALSE`.
+#' @param ... Other arguments as for [ftsa::forecast.ftsm()].
 #'
-#' @return Object of class \code{fmforecast} with the following components:
+#' @return Object of class `fmforecast` with the following components:
 #'   \item{label}{Name of region from which the data are taken.} \item{age}{Ages
-#'   from \code{lcaout} object.} \item{year}{Years from \code{lcaout} object.}
+#'   from `lcaout` object.} \item{year}{Years from `lcaout` object.}
 #'   \item{rate}{List of matrices containing forecasts, lower bound and upper
 #'   bound of prediction intervals. Point forecast matrix takes the same name as
 #'   the series that has been forecast.} \item{error}{Matrix of one-step errors
 #'   for historical data} \item{fitted}{Matrix of one-step forecasts for
-#'   historical data} \item{coeff}{List of objects of type \code{forecast}
+#'   historical data} \item{coeff}{List of objects of type `forecast`
 #'   containing the coefficients and their forecasts.}
 #'   \item{coeff.error}{One-step errors for each of the coefficients.}
 #'   \item{var}{List containing the various components of variance: model,
-#'   error, mean, total and coeff.} \item{model}{Fitted model in \code{obj}.}
+#'   error, mean, total and coeff.} \item{model}{Fitted model in `obj`.}
 #'   \item{type}{Type of data: \dQuote{mortality}, \dQuote{fertility} or
 #'   \dQuote{migration}.}
 #'
-#' @seealso \code{\link{fdm}}, \code{\link{forecast.lca}}, \code{\link[ftsa]{forecast.ftsm}}.
+#' @seealso [fdm()], [forecast.lca()], [ftsa::forecast.ftsm()].
 #' @author Rob J Hyndman
 #' @examples
 #' france.fit <- fdm(fr.mort, order = 2)
@@ -312,9 +312,9 @@ forecast.fdm <- function(
 
     # Correct prediction intervals and reverse transform
     fse <- stats::qnorm(.5 + fcast$coeff[[1]]$level / 200) * sqrt(fcast$var$total)
-    fcast$upper$y <- InvBoxCox(fcast$mean$y + fse, object$lambda)
-    fcast$lower$y <- InvBoxCox(fcast$mean$y - fse, object$lambda)
-    fcast$mean$y <- InvBoxCox(fcast$mean$y, object$lambda)
+    fcast$upper$y <- fdm_untransform(fcast$mean$y + fse, object$lambda, object$transform)
+    fcast$lower$y <- fdm_untransform(fcast$mean$y - fse, object$lambda, object$transform)
+    fcast$mean$y <- fdm_untransform(fcast$mean$y, object$lambda, object$transform)
     if (object$type != "migration") {
       fcast$mean$y <- pmax(fcast$mean$y, 0.000000001)
       fcast$lower$y <- pmax(fcast$lower$y, 0.000000001)
@@ -322,10 +322,10 @@ forecast.fdm <- function(
       fcast$upper$y <- pmax(fcast$upper$y, 0.000000001)
     }
   } else if ("bootsamp" %in% names(fcast)) {
-    # Undo logs
-    fcast$mean$y <- exp(fcast$mean$y)
-    fcast$lower$y <- exp(fcast$lower$y)
-    fcast$upper$y <- exp(fcast$upper$y)
+    # Reverse transform
+    fcast$mean$y <- fdm_untransform(fcast$mean$y, object$lambda, object$transform)
+    fcast$lower$y <- fdm_untransform(fcast$lower$y, object$lambda, object$transform)
+    fcast$upper$y <- fdm_untransform(fcast$upper$y, object$lambda, object$transform)
   }
   #    if(object$type != "migration")
   #    {
@@ -376,31 +376,31 @@ print.fmforecast <- function(x, ...) {
 }
 
 
-#' Plot forecasts from a functional demographic modell
+#' Plot forecasts from a functional demographic model
 #'
-#' Type of plot depends on value of \code{plot.type}: \describe{
-#' \item{\code{plot.type="function"}}{produces a plot of the forecast
-#' functions;} \item{\code{plot.type="components"}}{produces a plot of the basis
+#' Type of plot depends on value of `plot.type`: \describe{
+#' \item{`plot.type="function"`}{produces a plot of the forecast
+#' functions;} \item{`plot.type="components"`}{produces a plot of the basis
 #' functions and coefficients with forecasts and prediction intervals for each
-#' coefficient;} \item{\code{plot.type="variance"}}{produces a plot of the
+#' coefficient;} \item{`plot.type="variance"`}{produces a plot of the
 #' variance components.} }
 #'
-#' @param x Output from \code{\link[ftsa]{forecast.ftsm}},
-#'   \code{\link{forecast.fdm}} or \code{\link{lca}}.
+#' @param x Output from [ftsa::forecast.ftsm()],
+#'   [forecast.fdm()] or [lca()].
 #' @param plot.type Type of plot. See details.
-#' @param vcol Colors to use if \code{plot.type="variance"}.
+#' @param vcol Colors to use if `plot.type="variance"`.
 #' @param mean.lab Label for mean component.
 #' @param xlab2 x-axis label for coefficient time series.
-#' @param h If \code{plot.type="variance"}, h gives the forecast horizon for
+#' @param h If `plot.type="variance"`, h gives the forecast horizon for
 #'   which the variance is plotted.
-#' @param ... Other arguments are passed to \code{\link{plot.demogdata}} (if
-#'   \code{plot.type=="function"}), \code{\link[base]{plot}} (if
-#'   \code{plot.type=="variance"}) or \code{\link[ftsa]{plot.ftsf}} (if
-#'   \code{plot.type=="component"}).
+#' @param ... Other arguments are passed to [plot.demogdata()] (if
+#'   `plot.type=="function"`), [base::plot()] (if
+#'   `plot.type=="variance"`) or [ftsa::plot.ftsf()] (if
+#'   `plot.type=="component"`).
 #'
 #' @return None. Function produces a plot
 #' @author Rob J Hyndman
-#' @seealso \link{fdm}, \link{lca}, \link{forecast.fdm}
+#' @seealso [fdm], [lca], [forecast.fdm]
 #' @examples
 #' france.fcast <- forecast(fdm(fr.mort))
 #' plot(france.fcast)
@@ -440,17 +440,17 @@ plot.fmforecast <- function(
   }
 }
 
-#' Show model information for the forecast coefficients in FDM models.
+#' Show model information for the forecast coefficients in FDM models
 #'
 #' The models for the time series coefficients used in forecasting fdm models are shown.
 #'
 #'
-#' @param object Output from \code{\link{forecast.fdm}} or \code{\link{forecast.fdmpr}}.
+#' @param object Output from [forecast.fdm()] or [forecast.fdmpr()].
 #' @param select Indexes of coefficients to display. If select=0, all coefficients are displayed.
 #' @param ... Other arguments.
 #'
 #' @author Rob J Hyndman
-#' @seealso \code{\link{forecast.fdm}}, \code{\link{forecast.fdmpr}}.
+#' @seealso [forecast.fdm()], [forecast.fdmpr()].
 #' @examples
 #' \dontrun{
 #' fr.short <- extract.years(fr.sm, 1950:2006)
@@ -577,25 +577,25 @@ ftsaMISE <- function(actual, estimate, neval = 1000) {
 #' percentage forecast errors for each year.
 #'
 #' @param data Demogdata object such as created using
-#'   \code{\link{read.demogdata}} containing actual demographic rates.
+#'   [read.demogdata()] containing actual demographic rates.
 #' @param forecast Demogdata object such as created using
-#'   \code{\link{forecast.fdm}} or \code{\link{forecast.lca}}.
+#'   [forecast.fdm()] or [forecast.lca()].
 #' @param series Name of series to use. Default: the first matrix within
-#'   \code{forecast$rate}.
+#'   `forecast$rate`.
 #' @param ages Ages to use for comparison. Default: all available ages.
 #' @param max.age Upper age to use for comparison.
 #' @param years Years to use in comparison. Default is to use all available
 #'   years that are common between data and forecast.
-#' @param interpolate If TRUE, all zeros in data are replaced by interpolated
-#'   estimates when computing the error measures on the log scale. Error
+#' @param interpolate If TRUE, all zero or missing values in data are replaced
+#'   by interpolated estimates (as in [lca()]) when computing the error measures on the log scale. Error
 #'   measures on the original (rate) scale are unchanged.
 #'
 #' @return Object of class "errorfdm" with the following components:
 #'   \item{label}{Name of region from which data taken.}
-#'   \item{age}{Ages from \code{data} object.}
-#'   \item{year}{Years from \code{data} object.}
-#'   \item{<error>}{Matrix of forecast errors on rates.}
-#'   \item{<logerror>}{Matrix of forecast errors on log rates.}
+#'   \item{age}{Ages from `data` object.}
+#'   \item{year}{Years from `data` object.}
+#'   \item{`<error>`}{Matrix of forecast errors on rates.}
+#'   \item{`<logerror>`}{Matrix of forecast errors on log rates.}
 #'   \item{mean.error}{Various measures of forecast accuracy averaged across
 #'   years. Specifically ME=mean error, MSE=mean squared error, MPE=mean
 #'   percentage error and MAPE=mean absolute percentage error.}
@@ -603,13 +603,13 @@ ftsaMISE <- function(actual, estimate, neval = 1000) {
 #'   ages. Specifically IE=integrated error, ISE=integrated squared error,
 #'   IPE=integrated percentage error and IAPE=integrated absolute percentage
 #'   error.}
-#'   \item{life.expectancy}{If \code{data$type="mortality"}, function
+#'   \item{life.expectancy}{If `data$type="mortality"`, function
 #'   returns this component which is a matrix containing actual, forecast and
 #'   actual-forecast for life expectancies.} Note that the error matrices have
 #'   different names indicating if the series forecast was male, female or
 #'   total.
 #'
-#' @seealso  \link{forecast.fdm},\link{plot.errorfdm}
+#' @seealso  [forecast.fdm],[plot.errorfdm]
 #' @author Rob J Hyndman
 #' @examples
 #' fr.test <- extract.years(fr.sm, years = 1921:1980)
@@ -623,7 +623,6 @@ ftsaMISE <- function(actual, estimate, neval = 1000) {
 #' plot(fr.error$int.error[, "ISE"],
 #'   xlab = "Year", ylab = "Integrated Square Error"
 #' )
-#'
 #' @keywords models
 #' @export
 compare.demogdata <- function(
@@ -640,15 +639,9 @@ compare.demogdata <- function(
   ages <- subdata$age
   mx <- get.series(subdata$rate, series)
   fmx <- get.series(forecast$rate, series)
-  n <- nrow(mx)
   log.mx <- BoxCox(mx, data$lambda)
   if (interpolate) {
-    if (sum(abs(mx) < 1e-09) > 0) {
-      warning("Replacing zero values with estimates")
-    }
-    for (i in 1:n) {
-      log.mx[i, ] <- BoxCox(fill.zero(mx[i, ]), data$lambda)
-    }
+    log.mx <- BoxCox(fill.zero.matrix(mx, ages), data$lambda)
   }
   junka <- fdmMISE(log.mx, BoxCox(fmx, forecast$lambda), ages, years)
   junkb <- fdmMISE(mx, fmx, ages, years)
@@ -668,6 +661,15 @@ compare.demogdata <- function(
   # Add life expectancies
   if (data$type == "mortality") {
     actual.le <- life.expectancy(subdata, series = series)
+    if (!is.null(subdata$pop)) {
+      # Forecasts have no populations: use the observed ones, so the forecast
+      # rates of the oldest ages are combined just as the data are
+      fdata <- subdata
+      fdata$rate <- list(fmx)
+      fdata$pop <- list(get.series(subdata$pop, series))
+      names(fdata$rate) <- names(fdata$pop) <- series
+      forecast <- fdata
+    }
     forecast.le <- life.expectancy(forecast, series = series)
     fred$life.expectancy <- cbind(actual.le, forecast.le, forecast.le - actual.le)
     dimnames(fred$life.expectancy)[[2]] <- c("Actual", "Forecast", "Error")
@@ -709,17 +711,16 @@ print.errorfdm <- function(x, ...) {
 #'
 #' Function produces a plot of errors from a fitted demographic model.
 #'
-#' @param x Object of class \code{"errorfdm"} generated by \code{\link{compare.demogdata}}.
+#' @param x Object of class `"errorfdm"` generated by [compare.demogdata()].
 #' @param transform Plot errors on transformed scale or original scale?
 #' @param ... Plotting parameters.
 #'
-#' @seealso \link{compare.demogdata}
+#' @seealso [compare.demogdata]
 #' @author Rob J Hyndman
 #' @examples
 #' fr.fit <- lca(extract.years(fr.mort, years = 1921:1980))
 #' fr.error <- compare.demogdata(fr.mort, forecast(fr.fit, 20))
 #' plot(fr.error)
-#'
 #' @keywords hplot
 #' @export
 plot.errorfdm <- function(x, transform = TRUE, ...) {
@@ -745,18 +746,18 @@ plot.errorfdm <- function(x, transform = TRUE, ...) {
 #' @param fmethod Method used for forecasting. Current possibilities are
 #'   \dQuote{ets}, \dQuote{arima}, \dQuote{ets.na}, \dQuote{struct},
 #'   \dQuote{rwdrift} and \dQuote{rw}.
-#' @param lambda Tuning parameter for robustness when \code{method="M"}.
+#' @param lambda Tuning parameter for robustness when `method="M"`.
 #' @param ... Additional arguments control the fitting procedure.
 #'
-#' @return Numeric matrix with \code{(max.order+1)} rows and \code{length(h)} columns
+#' @return Numeric matrix with `(max.order+1)` rows and `length(h)` columns
 #' containing ISFE values for models of orders 0:max.order.
 #'
 #' @author Rob J Hyndman
 #' @references Hyndman, R.J., and Ullah, S. (2007) Robust forecasting of mortality and
-#' fertility rates: a functional data approach. \emph{Computational Statistics & Data Analysis},
-#' \bold{51}, 4942-4956. \url{https://robjhyndman.com/publications/funcfor/}
+#' fertility rates: a functional data approach. *Computational Statistics & Data Analysis*,
+#' **51**, 4942-4956. <https://robjhyndman.com/publications/funcfor/>
 #' @keywords models
-#' @seealso \code{\link{fdm}}, \code{\link{forecast.fdm}}.
+#' @seealso [fdm()], [forecast.fdm()].
 #' @export
 isfe <- function(...) UseMethod("isfe")
 
@@ -784,20 +785,35 @@ isfe.demogdata <- function(data, series = names(data$rate)[1], max.order = N - 3
 #' @export
 summary.fmforecast <- function(object, ...) {
   print(object)
+  # The data and one-step forecasts are both on the scale the model was fitted on
+  actual <- object$model$y$y
+  fitted <- object$fitted$y
+  lambda <- object$lambda
+  transform <- object$model$transform
+  years <- object$model$year
 
   cat(sprintf("\nERROR MEASURES BASED ON %s RATES\n", toupper(object$type)))
-  printout(fdmMISE(object$model$y$y, exp(object$fitted$y), age = object$age, years = object$model$year))
+  printout(fdmMISE(fdm_untransform(actual, lambda, transform), fdm_untransform(fitted, lambda, transform),
+    age = object$age, years = years
+  ))
 
-  cat(sprintf("\nERROR MEASURES BASED ON LOG %s RATES\n", toupper(object$type)))
-  printout(fdmMISE(log(object$model$y$y), object$fitted$y, age = object$age, years = object$model$year))
+  if (isFALSE(transform)) {
+    return(invisible())
+  }
+  scale <- if (lambda == 0) "LOG" else "TRANSFORMED"
+  cat(sprintf("\nERROR MEASURES BASED ON %s %s RATES\n", scale, toupper(object$type)))
+  printout(fdmMISE(actual, fitted, age = object$age, years = years))
 }
 
 #' @export
 summary.fmforecast2 <- function(object, ...) {
   if (is.element("product", names(object))) # Assume coherent model
     {
+      cat("*** PRODUCT MODEL ***\n")
       summary(object$product)
+      cat("\n*** RATIO MODELS ***\n")
       for (i in 1:length(object$ratio)) {
+        cat(paste("\n", toupper(names(object$ratio))[i], "\n", sep = ""))
         summary(object$ratio[[i]])
       }
     } else {
@@ -805,4 +821,11 @@ summary.fmforecast2 <- function(object, ...) {
       summary(object[[i]])
     }
   }
+}
+
+# Reverse the Box-Cox transformation used when fitting a model.
+# fdm(transform = FALSE) fits the untransformed data, and models fitted
+# before fdm() recorded `transform` were always transformed.
+fdm_untransform <- function(x, lambda, transform = TRUE) {
+  if (isFALSE(transform)) x else InvBoxCox(x, lambda)
 }

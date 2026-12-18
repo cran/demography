@@ -3,7 +3,7 @@
 \name{simulate.fmforecast}
 \alias{simulate.fmforecast}
 \alias{simulate.fmforecast2}
-\title{Simulate future sample paths from functional demographic model forecasts.}
+\title{Simulate future sample paths from functional demographic model forecasts}
 \usage{
 \method{simulate}{fmforecast}(
   object,
@@ -14,14 +14,14 @@
   ...
 )
 
-\method{simulate}{fmforecast2}(object, ...)
+\method{simulate}{fmforecast2}(object, nsim = 100, seed = NULL, ...)
 }
 \arguments{
-\item{object}{Object of class \code{fmforecast}. Typically, this is output from \code{\link{forecast.fdm}}.}
+\item{object}{Object of class \code{fmforecast}. Typically, this is output from \code{\link[=forecast.fdm]{forecast.fdm()}}.}
 
 \item{nsim}{Number of sample paths to simulate.}
 
-\item{seed}{Either NULL or an integer that will be used in a call to set.seed before simulating the time seriers.
+\item{seed}{Either NULL or an integer that will be used in a call to set.seed before simulating the time series.
 The default, NULL will not change the random generator state.}
 
 \item{bootstrap}{If TRUE, simulation uses resampled errors rather than normally distributed errors.}
@@ -36,7 +36,7 @@ or a list of arrays containing the future simulated values (in the case of a \co
 }
 \description{
 This function will simulate future sample paths given forecasting models
-from a functional demographic model such as those obtained using \code{\link{forecast.fdm}} or \code{\link{forecast.fdmpr}}.
+from a functional demographic model such as those obtained using \code{\link[=forecast.fdm]{forecast.fdm()}} or \code{\link[=forecast.fdmpr]{forecast.fdmpr()}}.
 }
 \examples{
 \dontrun{
@@ -50,7 +50,7 @@ france.sim2 <- simulate(france.fcast2, nsim = 100)
 }
 }
 \seealso{
-\code{\link{forecast.fdm}}, \code{\link{forecast.lca}}, \code{\link[ftsa]{forecast.ftsm}}.
+\code{\link[=forecast.fdm]{forecast.fdm()}}, \code{\link[=forecast.lca]{forecast.lca()}}, \code{\link[ftsa:forecast.ftsm]{ftsa::forecast.ftsm()}}.
 }
 \author{
 Rob J Hyndman
